@@ -15,6 +15,11 @@ public class TempInventory extends InventoryBasic {
         super("Temp", false, slotCount);
     }
 
+    @Override
+    public int getInventoryStackLimit() {
+        return Integer.MAX_VALUE; // InventoryBasic silently caps stacks at 64
+    }
+
     public TempInventory(NBTTagList tagList) {
         this(getMaxSlotInTagList(tagList));
 
@@ -51,8 +56,12 @@ public class TempInventory extends InventoryBasic {
     public void readFromTagList(NBTTagList list) {
         for (int i = 0; i < list.tagCount(); i++) {
             NBTTagCompound compound = list.getCompoundTagAt(i);
+            int slot = compound.getByte("Slot") & 255;
+            if (slot >= this.getSizeInventory()) {
+                continue;
+            }
             ItemStack stack = new ItemStack(compound);
-            this.setInventorySlotContents(compound.getByte("Slot") & 255, stack);
+            this.setInventorySlotContents(slot, stack);
         }
     }
 

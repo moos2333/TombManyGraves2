@@ -102,6 +102,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`CommonEvents.onPlayerDeath`** — With `keepInventory` enabled, items were
   extracted via `grabItemsFromPlayer` but `PlayerDropsEvent` never fired,
   stranding items in the internal `invs` map. Added short-circuit.
+- **`InventoryHolder.ensure` / `getAllItems`** — Iterating `compound.getKeySet()`
+  treated scalar metadata keys (`PlayerName`, `Timestamp`, coordinates) as
+  inventory lists and removed them. Keys whose tag id is not 9 (`NBTTagList`)
+  are now skipped. This keeps death-list item matching and GUI/file metadata
+  intact. The `areItemStacksEqual` + `Iterator.remove` matching logic is unchanged.
+- **`TempInventory.getInventoryStackLimit`** — Overridden to `Integer.MAX_VALUE`.
+  `InventoryBasic` silently truncated stacks above 64, losing count for items
+  with a larger `maxStackSize`.
 
 #### Functional bugs
 
@@ -118,6 +126,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`CommandGetDeathList`** — `ClassCastException` when executed from a
   command block or the server console. Added an explicit
   `instanceof EntityPlayer` guard with a user-facing message.
+- **`VanillaInventory.canPlaceInArmorSlot`** — Used
+  `stack.getItem().getEquipmentSlot(stack)`, a Forge-added overload that
+  returns `null` on the base `Item` and is not overridden by `ItemArmor` (which
+  overrides only the no-arg variant), so armor never matched. Now uses
+  `EntityLiving.getSlotForItemStack(stack)`.
+- **`DeathInventoryHandler.getFilenames`** — `startsWith(playerName)` matched
+  other players sharing a name prefix (e.g. `Steve` vs `Steven`) and `substring`
+  assumed a one-character separator. Now matches `playerName + "#"`.
 
 #### Stability
 
@@ -136,6 +152,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `getGuiColorForInventory`.
 - **`DeathInventoryHandler`** — Silent `catch` blocks on file errors; errors
   are now logged via `LogHelper`.
+- **`TempInventory.readFromTagList`** — A malformed NBT `Slot` byte outside the
+  inventory size threw `ArrayIndexOutOfBoundsException`. Such entries are now
+  skipped.
+- **`DeathInventoryHandler.writeInventoryFile`** — The `latest.json` copy is
+  now written from the in-memory payload instead of re-reading the main file,
+  avoiding a redundant disk read and a possible stale copy.
 - **`GraveInventoryManager.grabItemsFromPlayer` / `getItems` /
   `insertInventory` / `generateDrops`** — Per-listener `try/catch` isolates a
   single faulty plugin. **`pregrabLogic` call order is unchanged** — the
@@ -189,15 +211,20 @@ untouched** in this release:
 - **`IGraveInventory`** and **`GraveRegistry`** — public API surface unchanged.
 - **`InventoryHolder.ensure`** — matching semantics
   (`ItemStack.areItemStacksEqual` + `Iterator.remove`) preserved; this is the
-  primary safeguard against soulbound items entering the grave.
+  primary safeguard against soulbound items entering the grave. Only the key
+  type filter was added (see Data loss / corruption above).
 - **`GraveInventoryManager.grabItemsFromPlayer`** — `pregrabLogic` call order
   preserved.
 - **`TombManyGraves.init`** — reflective `Class.forName` +
   `Loader.isModLoaded(reqMod)` registration preserved.
-- **`VanillaInventory`, `AetherLegacyInventory`, `GalacticraftInventory`,
-  `CosmeticArmorReworkedInventory`** — reviewed; these mods are
-  feature-frozen on 1.12.2 and their APIs do not exhibit the defensive-
-  fallback scenarios the other implementations were hardened for.
+- **`VanillaInventory`** — reviewed; the soulbound protection in
+  `isProtectedSlotItem` (via `!stack.isStackable()`) is intentional design and
+  was left untouched. Only the armor-slot lookup API was corrected (see
+  Functional bugs above).
+- **`AetherLegacyInventory`, `GalacticraftInventory`,
+  `CosmeticArmorReworkedInventory`** — reviewed; these mods are feature-frozen
+  on 1.12.2 and their APIs do not exhibit the defensive-fallback scenarios the
+  other implementations were hardened for.
 - **`ClientEvents`, `RenderEvents`, TESR, GUI rendering paths** — reviewed
   but not modified; renderer changes require in-game visual verification and
   are out of scope for this release.

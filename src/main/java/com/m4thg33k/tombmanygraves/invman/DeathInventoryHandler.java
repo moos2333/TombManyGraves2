@@ -7,9 +7,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -73,17 +71,11 @@ public class DeathInventoryHandler {
         String fullFilename = FILE_PREFIX + filename + "#" + filePostfix;
 
         NBTTagCompound tagCompound = inventoryHolder.writeToNBT(new NBTTagCompound());
-        boolean didWork = writePortion(fullFilename, tagCompound.toString());
+        String contents = tagCompound.toString();
+        boolean didWork = writePortion(fullFilename, contents);
 
         if (didWork) {
-            try {
-                Path from = Paths.get(fullFilename);
-                Path to = Paths.get(FILE_PREFIX + filename + "#latest.json");
-                Files.copy(from, to, StandardCopyOption.REPLACE_EXISTING);
-            } catch (Exception e) {
-                LogHelper.error("Failed to update latest inventory file for " + inventoryHolder.getPlayerName());
-                e.printStackTrace();
-            }
+            writePortion(FILE_PREFIX + filename + "#latest.json", contents);
         }
 
         return didWork;
@@ -139,9 +131,10 @@ public class DeathInventoryHandler {
         if (files == null) {
             return saved;
         }
+        String prefix = playerName + "#";
         for (String file : files) {
-            if (file.startsWith(playerName) && file.endsWith(".json")) {
-                saved.add(file.substring(playerName.length() + 1, file.length() - 5));
+            if (file.startsWith(prefix) && file.endsWith(".json")) {
+                saved.add(file.substring(prefix.length(), file.length() - 5));
             }
         }
 

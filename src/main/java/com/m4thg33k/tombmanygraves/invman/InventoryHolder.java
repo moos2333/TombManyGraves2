@@ -46,6 +46,7 @@ public class InventoryHolder {
 
     private static final String TAG_COMPRESSED = TAG_NAME + "_z";
     private static final int COMPRESSION_THRESHOLD = 512;
+    private static final int TAG_LIST_ID = 9;
 
     private static final DateTimeFormatter TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("MM_dd_yyyy_HH_mm_ss");
 
@@ -86,6 +87,9 @@ public class InventoryHolder {
     public List<ItemStack> getAllItems() {
         List<ItemStack> list = new ArrayList<>();
         for (String key : compound.getKeySet()) {
+            if (compound.getTagId(key) != TAG_LIST_ID) {
+                continue;
+            }
             TempInventory inv = new TempInventory(compound.getTagList(key, 10));
             list.addAll(inv.getListOfNonEmptyItemStacks());
         }
@@ -96,6 +100,9 @@ public class InventoryHolder {
         int nonEmpty = 0;
         List<String> emptyKeys = new ArrayList<>();
         for (String key : compound.getKeySet()) {
+            if (compound.getTagId(key) != TAG_LIST_ID) {
+                continue;
+            }
             TempInventory inv = new TempInventory(compound.getTagList(key, 10));
             for (int i = 0; i < inv.getSizeInventory(); i++) {
                 ItemStack stack = inv.getStackInSlot(i);

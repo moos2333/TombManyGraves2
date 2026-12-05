@@ -5,6 +5,7 @@ import com.m4thg33k.tombmanygraves.api.GraveRegistry;
 import com.m4thg33k.tombmanygraves.api.IGraveInventory;
 import com.m4thg33k.tombmanygraves.api.TempInventory;
 
+import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.inventory.EntityEquipmentSlot;
 import net.minecraft.inventory.IInventory;
@@ -103,7 +104,7 @@ public class VanillaInventory implements IGraveInventory {
 		if (required == null) {
 			return false;
 		}
-		EntityEquipmentSlot itemSlot = stack.getItem().getEquipmentSlot(stack);
+		EntityEquipmentSlot itemSlot = EntityLiving.getSlotForItemStack(stack);
 		return itemSlot != null && itemSlot == required;
 	}
 
