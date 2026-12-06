@@ -58,6 +58,10 @@ public class InventoryHolder {
     private int zcoord = -1;
     private String playerName = "unknown";
 
+    private byte[] cachedCompressed = null;
+    private NBTTagCompound cachedCompressionSource = null;
+    private boolean compressionEvaluated = false;
+
     public InventoryHolder() {
     }
 
@@ -68,6 +72,7 @@ public class InventoryHolder {
     public void grabPlayerData(EntityPlayer player) {
         HashMap<String, TempInventory> map = GraveInventoryManager.getInstance().grabItemsFromPlayer(player);
         compound = new NBTTagCompound();
+        invalidateCompressionCache();
         isEmpty = true;
         for (Entry<String, TempInventory> entry : map.entrySet()) {
             NBTTagList list = new NBTTagList();
@@ -109,6 +114,13 @@ public class InventoryHolder {
                 if (stack.isEmpty()) {
                     continue;
                 }
+                if (!isItemValidForGrave(stack)) {
+                    // Death lists and grave blocks never belong in a grave. They are left in the
+                    // drop list so the existing drop-side handling discards them, which keeps
+                    // them from being duplicated into the grave.
+                    inv.setInventorySlotContents(i, ItemStack.EMPTY);
+                    continue;
+                }
                 boolean matched = false;
                 Iterator<EntityItem> it = drops.iterator();
                 while (it.hasNext()) {
@@ -136,6 +148,7 @@ public class InventoryHolder {
             compound.removeTag(key);
         }
         isEmpty = nonEmpty == 0;
+        invalidateCompressionCache();
     }
 
     public void grabPlayerData(EntityPlayer player, BlockPos pos) {
@@ -191,6 +204,7 @@ public class InventoryHolder {
     }
 
     public void readFromNBT(NBTTagCompound inCompound) {
+        invalidateCompressionCache();
         if (inCompound.hasKey(TAG_COMPRESSED)) {
             NBTTagCompound restored = decompressOrNull(inCompound.getByteArray(TAG_COMPRESSED));
             if (restored == null) {
@@ -218,6 +232,7 @@ public class InventoryHolder {
 
     private void resetToEmpty() {
         this.compound = new NBTTagCompound();
+        invalidateCompressionCache();
         this.isEmpty = true;
         this.xcoord = -1;
         this.ycoord = -1;
@@ -230,6 +245,22 @@ public class InventoryHolder {
         if (this.compound.isEmpty()) {
             return null;
         }
+        if (compressionEvaluated && cachedCompressionSource == this.compound) {
+            return cachedCompressed;
+        }
+        compressionEvaluated = true;
+        cachedCompressionSource = this.compound;
+        cachedCompressed = computeCompressed();
+        return cachedCompressed;
+    }
+
+    private void invalidateCompressionCache() {
+        compressionEvaluated = false;
+        cachedCompressed = null;
+        cachedCompressionSource = null;
+    }
+
+    private byte[] computeCompressed() {
         byte[] raw;
         try {
             NBTTagCompound wrapper = new NBTTagCompound();

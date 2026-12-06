@@ -142,6 +142,9 @@ public class DeathInventoryHandler {
     }
 
     public static ItemStack getDeathListFromFile(String playerName, String timestamp) {
+        if (!isSafePathSegment(playerName) || !isSafePathSegment(timestamp)) {
+            return null;
+        }
         String filename = FILE_PREFIX + "/" + playerName + "#" + timestamp + ".json";
         NBTTagCompound allNBT = InventoryHolder.toUncompressedForm(readNBT(filename));
         if (allNBT != null && !allNBT.isEmpty()) {
@@ -153,6 +156,9 @@ public class DeathInventoryHandler {
     }
 
     public static boolean getDeathList(EntityPlayer playerOld, EntityPlayer playerNew, String playerName, String timestamp, boolean didDie) {
+        if (!isSafePathSegment(playerName) || !isSafePathSegment(timestamp)) {
+            return false;
+        }
         String filename = FILE_PREFIX + "/" + playerName + "#" + timestamp + ".json";
 
         NBTTagCompound allNBT = InventoryHolder.toUncompressedForm(readNBT(filename));
@@ -188,8 +194,31 @@ public class DeathInventoryHandler {
     }
 
     public static NBTTagCompound getSavedInventoryAsNBT(String playerName, String timestamp) {
+        if (!isSafePathSegment(playerName) || !isSafePathSegment(timestamp)) {
+            return null;
+        }
         String filename = FILE_PREFIX + "/" + playerName + "#" + timestamp + ".json";
         return InventoryHolder.toUncompressedForm(readNBT(filename));
+    }
+
+    /**
+     * Guards the player name and timestamp segments used to build save file paths.
+     * They are joined onto a fixed prefix, so anything able to walk out of that
+     * directory has to be rejected before the path is built.
+     */
+    private static boolean isSafePathSegment(String value) {
+        if (value == null || value.isEmpty()) {
+            return false;
+        }
+        if (value.indexOf('/') >= 0 || value.indexOf('\\') >= 0 || value.contains("..")) {
+            return false;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            if (value.charAt(i) < ' ') {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static NBTTagCompound readNBT(String filename) {

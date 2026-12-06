@@ -110,8 +110,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`TempInventory.getInventoryStackLimit`** — Overridden to `Integer.MAX_VALUE`.
   `InventoryBasic` silently truncated stacks above 64, losing count for items
   with a larger `maxStackSize`.
+- **`CommonEvents.handleGraveLogic`** — If `setBlockState` succeeded but the
+  resulting `TileEntity` was not a `TileGrave`, the captured inventory was
+  dropped on the floor with no recovery path: the items vanished. The failure
+  branch now hands the items back to the player with `insertInventory`, matching
+  the existing "no suitable location" branch.
+- **`InventoryHolder.ensure`** — `isItemValidForGrave` was declared but never
+  called, so death lists (and grave blocks) were captured into the grave. On a
+  second death before the first grave was collected, the previous death's list
+  was matched against the fresh drop list and ended up **inside the second
+  grave**, so the list was silently swallowed instead of being discarded.
+  Items that are not valid grave contents are now dropped from the grave and
+  left in the drop list, where the existing drop-side handling discards them.
+  Reconciliation for ordinary items — including soulbound items, which are
+  never present in the drop list — is unchanged.
+- **`CommonEvents.onPlayerDrop`** — When the captured inventory was emptied by
+  `ensure` (for example because every item was soulbound and therefore never
+  dropped), no grave was created **and** `latest.json` was left untouched. The
+  next `getDeathListFromFile` call then handed the player a death list from a
+  previous, unrelated death. `latest.json` is now cleared on that path.
+
+#### Security
+
+- **`DeathInventoryHandler`** — The player name and timestamp segments were
+  concatenated straight into a file path. `/tmg_getDeathList` runs at
+  permission level 0 (any player), so a crafted argument could walk out of
+  `./TombManyGraves/savedInventories` and read arbitrary `.json` files on the
+  server. The segments are now validated before a path is built: path
+  separators, `..` and control characters are rejected. Normal player names
+  and the mod-generated `MM_dd_yyyy_HH_mm_ss` / `latest` timestamps are
+  unaffected.
 
 #### Functional bugs
+
+- **`CommonEvents.ascendFromFluid`** — When no valid position was found at a
+  given height, `checkLevel` returned `INVALID_POS` (`0,-1,0`), which was
+  assigned to the search position. The subsequent grave search then started at
+  the world origin, so the grave could be created far away from the player.
+  The position is now kept when the level search fails and the search
+  continues upward.
 
 - **`ModConfigs`** — `replaceStillWater` read the `replaceStillLava` config
   key, making the option a silent no-op and coupling water replacement with
@@ -187,6 +224,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`ItemDeathList`** — `Vector3f.length()` cached in `onUpdate`; removed
   redundant `normalise` + intermediate `Vector3f`; `BlockPos` cached in
   `onItemRightClick`.
+- **`InventoryHolder`** — The compression result is now cached per instance.
+  `compressIfNeeded` re-ran the full GZIP + `Deflater` pass over the whole
+  inventory NBT on every chunk save, including for payloads below the 512-byte
+  threshold where the result was discarded anyway. The cache is invalidated
+  whenever the stored compound changes (`grabPlayerData`, `ensure`,
+  `readFromNBT`), and the emitted bytes are byte-for-byte identical to the
+  uncached result.
 
 ### Removed
 
@@ -252,6 +296,15 @@ from `drops` **before** `LOWEST` (Tinkers' Construct, Thermal, Random Things)
 are handled correctly. Mods that remove them at or after `LOWEST` would not be.
 This is an upstream design constraint and has not been changed by this fork.
 
+Verified against Tinkers' Construct: `ModSoulbound.onPlayerDeath` subscribes at
+the default (`NORMAL`) priority, returns the soulbound stack to the player's
+inventory and removes the drop entity from `drops`. Because this mod's
+`PlayerDropsEvent` handler runs later, at `LOWEST`, the reconciliation in
+`InventoryHolder.ensure` never sees a soulbound item in the drop list and
+therefore keeps it out of the grave. Ordinary items — the only ones the
+reconciliation branch now filters — follow exactly the same code path as
+before, so soulbound behaviour is unaffected.
+
 ### Failure reason is not distinguished in `getDeathList`
 
 A missing file, an invalid timestamp, and a corrupted compressed payload all
@@ -289,6 +342,10 @@ the file on demand) and is out of scope for this release.
 5. **`Baubles`** — The integration now requires **Baubles-LTS** (or any
    version exposing `IBaublesItemHandler`). The original Baubles 1.5.2 release
    crashes on modern Forge and is not supported.
+6. **Save-file path segments** — The player name and timestamp passed to
+   `tmg_getDeathList`, `tmg_restore` and `tmg_drop` may no longer contain path
+   separators, `..`, or control characters. Ordinary usernames and the
+   mod-generated timestamps are unaffected.
 
 ---
 

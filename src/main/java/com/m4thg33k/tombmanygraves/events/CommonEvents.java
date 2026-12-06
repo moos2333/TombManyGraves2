@@ -76,6 +76,8 @@ public class CommonEvents {
 				inventoryHolder.ensure(e.getDrops());
 				if (!inventoryHolder.isInventoryEmpty()) {
 					handleGraveLogic(player, inventoryHolder);
+				} else {
+					DeathInventoryHandler.clearLatest(player);
 				}
 			}
 
@@ -143,6 +145,7 @@ public class CommonEvents {
 				} else {
 					LogHelper.info("Error! Grave could not be found after placement! " + posToPlace);
 					ChatHelper.sayMessage(player, "ERROR! Grave formed incorrectly! Report to M4thG33k!");
+					inventoryHolder.insertInventory(player);
 				}
 			}
 		} else {
@@ -177,7 +180,10 @@ public class CommonEvents {
 		BlockPos toCheck = pos;
 		int height = 0;
 		while (pos.getY() + height < world.getActualHeight() - ModConfigs.MAX_GRAVE_SEARCH_RADIUS && !isValidLocation(world, toCheck, true)) {
-			toCheck = checkLevel(world, pos.add(0, height, 0), 1, true);
+			BlockPos found = checkLevel(world, pos.add(0, height, 0), 1, true);
+			if (found.getY() != -1) {
+				toCheck = found;
+			}
 			height += 1;
 		}
 
