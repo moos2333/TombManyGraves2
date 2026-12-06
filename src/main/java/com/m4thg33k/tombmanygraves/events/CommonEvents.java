@@ -76,9 +76,10 @@ public class CommonEvents {
 				inventoryHolder.ensure(e.getDrops());
 				if (!inventoryHolder.isInventoryEmpty()) {
 					handleGraveLogic(player, inventoryHolder);
-				} else {
-					DeathInventoryHandler.clearLatest(player);
 				}
+				// When the inventory is empty after reconciliation there is no new grave,
+				// but latest.json still points at the last grave the player has not
+				// reclaimed. Keep it so the death list carried into respawn survives.
 			}
 
 			ItemStack newList = DeathInventoryHandler.getDeathListFromFile(player.getName(), "latest");

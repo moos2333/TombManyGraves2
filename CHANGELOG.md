@@ -13,6 +13,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`CommonEvents.onPlayerDrop`** — Regression from 4.2.4: dying a second time
+  before reclaiming the first grave destroyed the death list carried in the
+  inventory, even though the grave itself was still intact. The 4.2.4 change
+  cleared `latest.json` when reconciliation produced an empty grave; with no
+  fresh list generated, the carried list was discarded by the drop-side
+  cleanup and the respawn clone had nothing to copy. `latest.json` is no longer
+  cleared on that path. A player carrying only a death list now produces no new
+  grave and keeps the list pointing at the still-standing grave.
+    - The list is an **index** to an unreclaimed grave, not stale data. Clearing
+      it removed the player's only way back to that grave.
+    - Verified across three consecutive deaths: no extra graves are created and
+      the list keeps pointing at the first grave with its original items.
+
 ## [4.2.4] - 2026-12-06
 
 ### Added
@@ -127,10 +142,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Reconciliation for ordinary items — including soulbound items, which are
   never present in the drop list — is unchanged.
 - **`CommonEvents.onPlayerDrop`** — When the captured inventory was emptied by
-  `ensure` (for example because every item was soulbound and therefore never
-  dropped), no grave was created **and** `latest.json` was left untouched. The
-  next `getDeathListFromFile` call then handed the player a death list from a
-  previous, unrelated death. `latest.json` is now cleared on that path.
+  `ensure`, no grave was created and `latest.json` was left untouched. It was
+  cleared on that path, but this was **reverted in the next release** — the
+  surviving list is the index to the last grave the player has not reclaimed,
+  not stale data. See `[Unreleased]`.
 
 #### Security
 
