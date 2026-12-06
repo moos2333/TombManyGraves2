@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.2.4] - 2026-12-06
+
 ### Added
 
 - **Grave NBT compression (Issue #52).** `InventoryHolder.writeToNBT` now serializes
