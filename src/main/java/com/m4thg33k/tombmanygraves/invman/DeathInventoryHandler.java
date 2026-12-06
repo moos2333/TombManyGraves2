@@ -201,11 +201,7 @@ public class DeathInventoryHandler {
         return InventoryHolder.toUncompressedForm(readNBT(filename));
     }
 
-    /**
-     * Guards the player name and timestamp segments used to build save file paths.
-     * They are joined onto a fixed prefix, so anything able to walk out of that
-     * directory has to be rejected before the path is built.
-     */
+    // Rejects path separators, traversal and control chars in filename segments.
     private static boolean isSafePathSegment(String value) {
         if (value == null || value.isEmpty()) {
             return false;

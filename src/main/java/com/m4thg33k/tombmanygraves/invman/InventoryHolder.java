@@ -115,9 +115,7 @@ public class InventoryHolder {
                     continue;
                 }
                 if (!isItemValidForGrave(stack)) {
-                    // Death lists and grave blocks never belong in a grave. They are left in the
-                    // drop list so the existing drop-side handling discards them, which keeps
-                    // them from being duplicated into the grave.
+                    // Not grave content: leave it in drops for the existing drop-side cleanup.
                     inv.setInventorySlotContents(i, ItemStack.EMPTY);
                     continue;
                 }
