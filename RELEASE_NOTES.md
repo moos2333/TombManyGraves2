@@ -2,8 +2,7 @@
 
 - Items are returned to the player when a grave cannot be placed, and stack counts are preserved.
 - Death lists are retained across repeated deaths, keep pointing to the unreclaimed grave, and are excluded from grave contents.
-- Soulbound items are kept on the player and excluded from graves.
-- Friend-list writes are crash-safe, and saves remain compatible with older inventories and configs.
-- Graves are placed at the death position, including in fluids.
+- Friend-list writes are crash-safe, and legacy-encoded saves are read correctly.
+- Grave placement stays near the death point when fluid ascent finds no valid spot.
 - Commands work from consoles and command blocks, with restricted save-file access.
 - Overall performance has been improved.
